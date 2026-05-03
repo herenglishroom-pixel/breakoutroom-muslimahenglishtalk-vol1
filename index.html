@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Breakout Room · Her English Room</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #FAF6EE;
+    --cream-dark: #F2EAD8;
+    --gold: #C9A96E;
+    --gold-light: #E8D5A8;
+    --crimson: #8B1A1A;
+    --cherry: #C0392B;
+    --blush: #F4C2C2;
+    --blush-deep: #E8A0A0;
+    --rose: #D4687A;
+    --text-dark: #3D1F1F;
+    --text-mid: #6B3B3B;
+    --text-light: #9B7070;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--text-dark);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── BACKGROUND TEXTURE ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse at 15% 20%, rgba(244,194,194,0.25) 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 80%, rgba(201,169,110,0.15) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 50%, rgba(192,57,43,0.04) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── TIMER ── */
+  #timer-bar {
+    position: fixed; top: 0; left: 0; right: 0;
+    background: linear-gradient(135deg, var(--crimson), var(--cherry));
+    color: #FAF6EE;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 10px 20px;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1rem; letter-spacing: 0.08em;
+    z-index: 1000;
+    box-shadow: 0 2px 16px rgba(139,26,26,0.3);
+  }
+  #timer-bar .clock-icon { font-size: 1.1rem; }
+  #timer-display {
+    font-size: 1.2rem; font-weight: 600;
+    font-family: 'DM Sans', sans-serif;
+    letter-spacing: 0.12em;
+    min-width: 65px; text-align: center;
+  }
+  #timer-bar.warning { background: linear-gradient(135deg, #8B4513, var(--cherry)); animation: pulse-warning 1s infinite; }
+  @keyframes pulse-warning { 0%,100% { opacity:1; } 50% { opacity:0.85; } }
+
+  /* ── MAIN WRAPPER ── */
+  .page { position: relative; z-index: 1; }
+
+  /* ── HOME SCREEN ── */
+  #home {
+    min-height: 100vh;
+    padding: 100px 40px 60px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  .home-header { text-align: center; margin-bottom: 60px; }
+  .home-eyebrow {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.72rem; font-weight: 500;
+    letter-spacing: 0.25em; text-transform: uppercase;
+    color: var(--rose);
+    margin-bottom: 14px;
+  }
+  .home-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(2.4rem, 5vw, 3.8rem);
+    font-weight: 300; line-height: 1.15;
+    color: var(--crimson);
+    margin-bottom: 12px;
+  }
+  .home-title em { font-style: italic; color: var(--cherry); }
+  .home-subtitle {
+    font-size: 0.9rem; color: var(--text-mid);
+    line-height: 1.7; max-width: 480px; margin: 0 auto;
+  }
+
+  /* Decorative line */
+  .deco-line {
+    display: flex; align-items: center; gap: 14px;
+    margin: 28px auto; width: fit-content;
+  }
+  .deco-line::before, .deco-line::after {
+    content: '';
+    display: block; width: 60px; height: 1px;
+    background: linear-gradient(to right, transparent, var(--gold));
+  }
+  .deco-line::after { background: linear-gradient(to left, transparent, var(--gold)); }
+  .deco-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+
+  /* ── BOX CARDS ── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 28px;
+    max-width: 1100px;
+    width: 100%;
+  }
+
+  .card {
+    position: relative;
+    background: #fff;
+    border-radius: 20px;
+    padding: 44px 32px 40px;
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.35s cubic-bezier(.25,.8,.25,1), box-shadow 0.35s ease;
+    border: 1px solid rgba(201,169,110,0.25);
+  }
+  .card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 4px;
+    transition: height 0.35s ease;
+  }
+  .card:hover { transform: translateY(-8px); box-shadow: 0 24px 60px rgba(139,26,26,0.12); }
+  .card:hover::before { height: 6px; }
+
+  .card-1::before { background: linear-gradient(90deg, var(--blush-deep), var(--rose)); }
+  .card-2::before { background: linear-gradient(90deg, var(--crimson), var(--cherry)); }
+  .card-3::before { background: linear-gradient(90deg, var(--gold), var(--gold-light)); }
+
+  .card-emoji { font-size: 2.4rem; margin-bottom: 18px; display: block; }
+  .card-tag {
+    display: inline-block;
+    font-size: 0.65rem; font-weight: 500; letter-spacing: 0.2em;
+    text-transform: uppercase; padding: 4px 12px;
+    border-radius: 20px; margin-bottom: 16px;
+  }
+  .card-1 .card-tag { background: rgba(244,194,194,0.35); color: var(--rose); }
+  .card-2 .card-tag { background: rgba(139,26,26,0.08); color: var(--crimson); }
+  .card-3 .card-tag { background: rgba(201,169,110,0.2); color: #8a6523; }
+
+  .card-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.6rem; font-weight: 500; line-height: 1.2;
+    color: var(--text-dark); margin-bottom: 10px;
+  }
+  .card-desc { font-size: 0.84rem; color: var(--text-light); line-height: 1.7; }
+
+  .card-arrow {
+    position: absolute; bottom: 24px; right: 28px;
+    font-size: 1.2rem;
+    opacity: 0; transform: translateX(-6px);
+    transition: all 0.3s ease;
+  }
+  .card:hover .card-arrow { opacity: 1; transform: translateX(0); }
+
+  /* ── SECTION SCREENS ── */
+  .section-screen {
+    display: none;
+    min-height: 100vh;
+    padding: 80px 0 60px;
+  }
+  .section-screen.active { display: block; }
+
+  .section-header {
+    text-align: center;
+    padding: 20px 40px 40px;
+    position: relative;
+  }
+  .back-btn {
+    position: absolute; left: 40px; top: 20px;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.82rem; color: var(--text-light);
+    cursor: pointer; transition: color 0.2s;
+    border: none; background: none;
+    font-family: 'DM Sans', sans-serif;
+    letter-spacing: 0.05em;
+  }
+  .back-btn:hover { color: var(--crimson); }
+
+  .section-eyebrow {
+    font-size: 0.65rem; letter-spacing: 0.25em;
+    text-transform: uppercase; color: var(--rose);
+    margin-bottom: 10px;
+  }
+  .section-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 400; color: var(--crimson);
+  }
+
+  /* ── SECTION 1: SISTERS IN DEEN ── */
+  #section-sisters .content {
+    max-width: 720px; margin: 0 auto;
+    padding: 0 40px 80px;
+  }
+
+  .intro-card {
+    background: linear-gradient(135deg, #fff 0%, rgba(244,194,194,0.1) 100%);
+    border: 1px solid rgba(212,104,122,0.2);
+    border-radius: 20px;
+    padding: 36px 40px;
+    margin-bottom: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .intro-card::after {
+    content: '';
+    position: absolute; top: 0; right: 0;
+    width: 120px; height: 120px;
+    background: radial-gradient(circle, rgba(244,194,194,0.3), transparent 70%);
+  }
+
+  .q-number {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 3rem; font-weight: 300;
+    color: rgba(244,194,194,0.6);
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .q-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.3rem; font-weight: 400;
+    color: var(--text-dark); line-height: 1.5;
+    margin-bottom: 12px;
+  }
+  .q-hint {
+    font-size: 0.78rem; color: var(--text-light);
+    font-style: italic; line-height: 1.6;
+  }
+
+  /* ── SECTION 2: LISTENING SESSION SLIDES ── */
+  #section-listening .content {
+    max-width: 860px; margin: 0 auto; padding: 0 40px 40px;
+  }
+
+  .slide-container {
+    position: relative;
+    background: #fff;
+    border-radius: 24px;
+    padding: 50px 52px;
+    border: 1px solid rgba(201,169,110,0.2);
+    box-shadow: 0 8px 40px rgba(139,26,26,0.07);
+    min-height: 420px;
+    display: flex; flex-direction: column;
+  }
+
+  .slide-progress {
+    display: flex; gap: 6px; margin-bottom: 36px;
+  }
+  .slide-dot {
+    height: 3px; border-radius: 2px;
+    background: var(--cream-dark);
+    flex: 1;
+    transition: background 0.4s ease;
+  }
+  .slide-dot.active { background: var(--crimson); }
+  .slide-dot.done { background: var(--blush-deep); }
+
+  .slide-q-num {
+    font-size: 0.65rem; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--rose);
+    margin-bottom: 12px;
+  }
+  .slide-question {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.55rem; font-weight: 400;
+    color: var(--text-dark); line-height: 1.55;
+    flex: 1;
+    margin-bottom: 32px;
+  }
+
+  .vocab-section {
+    border-top: 1px solid var(--cream-dark);
+    padding-top: 24px;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .vocab-group-title {
+    font-size: 0.62rem; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--gold);
+    margin-bottom: 10px; font-weight: 500;
+  }
+  .vocab-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .vocab-chip {
+    display: inline-flex; flex-direction: column;
+    background: rgba(244,194,194,0.15);
+    border: 1px solid rgba(212,104,122,0.2);
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 0.78rem;
+  }
+  .vocab-chip strong { color: var(--crimson); font-weight: 500; font-size: 0.8rem; }
+  .vocab-chip span { color: var(--text-light); font-size: 0.7rem; margin-top: 1px; }
+
+  .phrase-chip {
+    display: inline-block;
+    background: rgba(201,169,110,0.1);
+    border: 1px solid rgba(201,169,110,0.3);
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 0.78rem; color: var(--text-mid);
+    font-style: italic;
+  }
+
+  .slide-nav {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 32px;
+  }
+  .slide-btn {
+    display: flex; align-items: center; gap: 8px;
+    padding: 12px 28px;
+    border-radius: 40px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem; font-weight: 500;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    border: none;
+  }
+  .slide-btn-prev {
+    background: var(--cream-dark); color: var(--text-mid);
+  }
+  .slide-btn-prev:hover { background: var(--blush); color: var(--crimson); }
+  .slide-btn-next {
+    background: linear-gradient(135deg, var(--crimson), var(--cherry));
+    color: #FAF6EE;
+  }
+  .slide-btn-next:hover { transform: translateX(4px); box-shadow: 0 6px 20px rgba(192,57,43,0.35); }
+  .slide-counter { font-size: 0.8rem; color: var(--text-light); }
+
+  /* ── SECTION 3: FREE TALK SPIN ── */
+  #section-freetalk .content {
+    max-width: 700px; margin: 0 auto; padding: 0 40px 80px;
+    text-align: center;
+  }
+
+  .spin-intro {
+    font-size: 0.88rem; color: var(--text-light);
+    margin-bottom: 40px; line-height: 1.7;
+  }
+
+  .spin-machine {
+    position: relative;
+    background: #fff;
+    border-radius: 24px;
+    border: 1px solid rgba(201,169,110,0.25);
+    box-shadow: 0 8px 40px rgba(139,26,26,0.08);
+    overflow: hidden;
+    margin-bottom: 32px;
+  }
+
+  .spin-window {
+    height: 220px;
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+  }
+  /* Fade top/bottom */
+  .spin-window::before, .spin-window::after {
+    content: '';
+    position: absolute; left: 0; right: 0;
+    height: 72px; z-index: 2; pointer-events: none;
+  }
+  .spin-window::before { top: 0; background: linear-gradient(to bottom, #fff 30%, transparent); }
+  .spin-window::after { bottom: 0; background: linear-gradient(to top, #fff 30%, transparent); }
+
+  .spin-highlight {
+    position: absolute; left: 0; right: 0;
+    top: 50%; transform: translateY(-50%);
+    height: 80px;
+    border-top: 2px solid rgba(192,57,43,0.2);
+    border-bottom: 2px solid rgba(192,57,43,0.2);
+    background: rgba(244,194,194,0.08);
+    pointer-events: none; z-index: 1;
+  }
+
+  .spin-reel {
+    display: flex; flex-direction: column;
+    transition: transform 0.05s linear;
+  }
+
+  .spin-item {
+    height: 80px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0 40px;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.2rem; font-weight: 400;
+    color: var(--text-dark); line-height: 1.4;
+    text-align: center;
+  }
+  .spin-item.center-item { color: var(--crimson); font-size: 1.3rem; font-weight: 500; }
+
+  .spin-btn {
+    margin: 0 32px 32px;
+    padding: 16px;
+    border-radius: 50px;
+    background: linear-gradient(135deg, var(--crimson), var(--cherry));
+    color: #FAF6EE;
+    border: none; cursor: pointer;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.1rem; font-weight: 500;
+    letter-spacing: 0.08em;
+    transition: all 0.3s ease;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .spin-btn:hover { box-shadow: 0 8px 28px rgba(192,57,43,0.4); transform: translateY(-2px); }
+  .spin-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  .spin-result {
+    background: linear-gradient(135deg, rgba(244,194,194,0.2), rgba(201,169,110,0.1));
+    border: 1px solid rgba(212,104,122,0.25);
+    border-radius: 20px;
+    padding: 28px 32px;
+    text-align: left;
+    display: none;
+    animation: fadeUp 0.4s ease;
+  }
+  .spin-result.visible { display: block; }
+  @keyframes fadeUp { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform: translateY(0); } }
+
+  .result-question {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.3rem; color: var(--crimson);
+    line-height: 1.5; margin-bottom: 20px;
+  }
+  .result-vocab-label {
+    font-size: 0.62rem; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--gold);
+    margin-bottom: 10px;
+  }
+  .result-vocab-grid {
+    display: flex; gap: 10px; flex-wrap: wrap;
+  }
+  .result-vocab-pill {
+    background: #fff;
+    border: 1px solid rgba(212,104,122,0.25);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 0.8rem;
+    color: var(--text-dark);
+  }
+  .result-vocab-pill strong { color: var(--crimson); }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeIn { from { opacity:0; transform: translateY(20px); } to { opacity:1; transform: translateY(0); } }
+  .card { animation: fadeIn 0.5s ease both; }
+  .card:nth-child(1) { animation-delay: 0.1s; }
+  .card:nth-child(2) { animation-delay: 0.2s; }
+  .card:nth-child(3) { animation-delay: 0.3s; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .cards-grid { grid-template-columns: 1fr; max-width: 480px; }
+    .vocab-section { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    #home { padding: 90px 20px 40px; }
+    .slide-container { padding: 32px 24px; }
+    #section-sisters .content,
+    #section-listening .content,
+    #section-freetalk .content { padding: 0 20px 60px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TIMER -->
+<div id="timer-bar">
+  <span class="clock-icon">🕐</span>
+  <span>Breakout Room Time</span>
+  <span id="timer-display">30:00</span>
+  <span>remaining</span>
+</div>
+
+<div class="page">
+
+<!-- ══════════════════════════════ HOME ══════════════════════════════ -->
+<div id="home">
+  <div class="home-header">
+    <div class="home-eyebrow">✦ Her English Room · Muslimah English Talk Vol. 1</div>
+    <h1 class="home-title">Come into the<br><em>Breakout Room</em></h1>
+    <div class="deco-line"><div class="deco-dot"></div></div>
+    <p class="home-subtitle">Bismillaah 🤍 — pick a room to begin. You have 30 minutes. Make it count, sister.</p>
+  </div>
+
+  <div class="cards-grid">
+    <!-- Card 1 -->
+    <div class="card card-1" onclick="openSection('sisters')">
+      <span class="card-emoji">🌷</span>
+      <div class="card-tag">Introduction</div>
+      <div class="card-title">Your Sisters in Deen</div>
+      <p class="card-desc">Get to know a sister. Find your sahabiyah over dunya — a reminder like a friend who walks with you.</p>
+      <span class="card-arrow">→</span>
+    </div>
+
+    <!-- Card 2 -->
+    <div class="card card-2" onclick="openSection('listening')">
+      <span class="card-emoji">🎧</span>
+      <div class="card-tag">Deep Talk</div>
+      <div class="card-title">Our Reflection</div>
+      <p class="card-desc">What have you learned? Go deeper into the lecture on Tawheed — share what moved you.</p>
+      <span class="card-arrow">→</span>
+    </div>
+
+    <!-- Card 3 -->
+    <div class="card card-3" onclick="openSection('freetalk')">
+      <span class="card-emoji">🎲</span>
+      <div class="card-tag">Free Talk</div>
+      <div class="card-title">More More Talk</div>
+      <p class="card-desc">Spin the card — wherever it lands, that's your topic. Keep the conversation going, sister!</p>
+      <span class="card-arrow">→</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════ SECTION 1: SISTERS ══════════════════════════════ -->
+<div id="section-sisters" class="section-screen">
+  <div class="section-header">
+    <button class="back-btn" onclick="goHome()">← back to rooms</button>
+    <div class="section-eyebrow">🌷 Introduction Guide</div>
+    <h2 class="section-title">Your Sisters in Deen</h2>
+    <div class="deco-line"><div class="deco-dot"></div></div>
+    <p style="font-size:0.85rem;color:var(--text-light);margin-top:8px;">Get to know a sister · Find your sahabiyah for deen over dunya</p>
+  </div>
+  <div class="content">
+
+    <div class="intro-card">
+      <div class="q-number">01</div>
+      <div class="q-text">Your name, your age, where you're based — and where does home really feel like for you?</div>
+      <div class="q-hint">Tell us a little about you — your name, how old you are, the city you live in, and where you feel most "at home" ✨</div>
+    </div>
+
+    <div class="intro-card">
+      <div class="q-number">02</div>
+      <div class="q-text">What moved you to come into this English room?</div>
+      <div class="q-hint">Was it curiosity? A goal? A dream? Did someone bring you here — or did your heart lead the way? 🤍</div>
+    </div>
+
+    <div class="intro-card">
+      <div class="q-number">03</div>
+      <div class="q-text">What's the hardest part for you to keep studying English?</div>
+      <div class="q-hint">Be honest! Is it time, confidence, motivation — or something else? You're in a safe space here, sister 💛</div>
+    </div>
+
+    <div class="intro-card">
+      <div class="q-number">04</div>
+      <div class="q-text">What makes you keep studying English as a Muslimah?</div>
+      <div class="q-hint">What's your "why"? Da'wah? Career? Understanding Islamic content in English? Tell us what keeps you going 🌙</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════ SECTION 2: LISTENING ══════════════════════════════ -->
+<div id="section-listening" class="section-screen">
+  <div class="section-header">
+    <button class="back-btn" onclick="goHome()">← back to rooms</button>
+    <div class="section-eyebrow">🎧 What Have You Learned?</div>
+    <h2 class="section-title">Our Reflection</h2>
+    <div class="deco-line"><div class="deco-dot"></div></div>
+  </div>
+  <div class="content">
+
+    <div class="slide-container" id="slide-container">
+      <div class="slide-progress" id="slide-progress"></div>
+      <div class="slide-q-num" id="slide-q-num"></div>
+      <div class="slide-question" id="slide-question"></div>
+      <div class="vocab-section">
+        <div>
+          <div class="vocab-group-title">✦ Key Vocabulary</div>
+          <div class="vocab-chips" id="vocab-chips"></div>
+        </div>
+        <div>
+          <div class="vocab-group-title">✦ Useful Phrases</div>
+          <div class="vocab-chips" id="phrase-chips"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-nav">
+      <button class="slide-btn slide-btn-prev" id="prev-btn" onclick="changeSlide(-1)">← Previous</button>
+      <span class="slide-counter" id="slide-counter"></span>
+      <button class="slide-btn slide-btn-next" id="next-btn" onclick="changeSlide(1)">Next →</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════ SECTION 3: FREE TALK ══════════════════════════════ -->
+<div id="section-freetalk" class="section-screen">
+  <div class="section-header">
+    <button class="back-btn" onclick="goHome()">← back to rooms</button>
+    <div class="section-eyebrow">🎲 Free Talk</div>
+    <h2 class="section-title">More More Talk</h2>
+    <div class="deco-line"><div class="deco-dot"></div></div>
+  </div>
+  <div class="content">
+    <p class="spin-intro">Spin the card — it'll scroll up to down and land somewhere random. Whatever shows up in the middle, that's your question! 🎰✨</p>
+
+    <div class="spin-machine">
+      <div class="spin-window" id="spin-window">
+        <div class="spin-highlight"></div>
+        <div class="spin-reel" id="spin-reel"></div>
+      </div>
+      <button class="spin-btn" id="spin-btn" onclick="spinCard()">
+        <span>🎲</span> Spin the Card
+      </button>
+    </div>
+
+    <div class="spin-result" id="spin-result">
+      <div class="result-question" id="result-question"></div>
+      <div class="result-vocab-label">✦ Key Vocabulary for This Topic</div>
+      <div class="result-vocab-grid" id="result-vocab"></div>
+    </div>
+
+  </div>
+</div>
+
+</div><!-- end .page -->
+
+<script>
+// ═══════════════════════════════════════════
+// TIMER
+// ═══════════════════════════════════════════
+let totalSeconds = 30 * 60;
+const timerDisplay = document.getElementById('timer-display');
+const timerBar = document.getElementById('timer-bar');
+
+function updateTimer() {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  timerDisplay.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  if (totalSeconds <= 300) timerBar.classList.add('warning');
+  if (totalSeconds <= 0) {
+    timerDisplay.textContent = '00:00';
+    timerBar.style.background = '#5a5a5a';
+    clearInterval(timerInterval);
+  } else {
+    totalSeconds--;
+  }
+}
+updateTimer();
+const timerInterval = setInterval(updateTimer, 1000);
+
+// ═══════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════
+function openSection(name) {
+  document.getElementById('home').style.display = 'none';
+  document.querySelectorAll('.section-screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('section-' + name).classList.add('active');
+  window.scrollTo(0, 0);
+  if (name === 'listening') initSlides();
+  if (name === 'freetalk') initSpin();
+}
+function goHome() {
+  document.getElementById('home').style.display = 'flex';
+  document.querySelectorAll('.section-screen').forEach(s => s.classList.remove('active'));
+  window.scrollTo(0, 0);
+}
+
+// ═══════════════════════════════════════════
+// SLIDES DATA
+// ═══════════════════════════════════════════
+const slides = [
+  {
+    question: "How was the listening session for you? Did you feel anything while listening — a quiet moment, a stir in the heart, or something you couldn't quite name?",
+    vocab: [
+      { word: "stirred", meaning: "tergugah / tergerak" },
+      { word: "resonate", meaning: "bergema / terasa relevan" },
+      { word: "contemplative", meaning: "penuh renungan" },
+    ],
+    phrases: [
+      "It really hit different when…",
+      "I didn't expect to feel…"
+    ]
+  },
+  {
+    question: "What is your most memorable part of the lecture — and what is your favourite part? They could be very different things. Tell us both!",
+    vocab: [
+      { word: "memorable", meaning: "tak terlupakan" },
+      { word: "striking", meaning: "mencolok / sangat berkesan" },
+      { word: "profound", meaning: "mendalam / bermakna" },
+    ],
+    phrases: [
+      "The part that stayed with me was…",
+      "If I had to choose, I'd say…"
+    ]
+  },
+  {
+    question: "What's one thing that opened your eyes in this talk? Did it connect to your personal experience — or something you've been observing around you lately?",
+    vocab: [
+      { word: "eye-opening", meaning: "membuka wawasan baru" },
+      { word: "correlate", meaning: "berkaitan / berhubungan" },
+      { word: "reflect", meaning: "merefleksikan / mencerminkan" },
+    ],
+    phrases: [
+      "It made me realize that…",
+      "I've been noticing this pattern where…"
+    ]
+  },
+  {
+    question: "In which moment of life do you think knowing Allah as Al-Ahad, Al-Wahid, or Al-Witr would help you keep going and keep growing?",
+    vocab: [
+      { word: "uniqueness", meaning: "keunikan / ketunggalan" },
+      { word: "anchor", meaning: "jangkar / pegangan hidup" },
+      { word: "sustain", meaning: "menopang / mempertahankan" },
+    ],
+    phrases: [
+      "In moments when I feel…, knowing He is Al-Ahad reminds me…",
+      "This name of Allah helps because…"
+    ]
+  },
+  {
+    question: "Bilal's strengthening word was 'Ahad, Ahad, Ahad.' Is there a specific surah, verse, or hadith that helps YOU keep going through life's difficulties — just like it did for Bilal?",
+    vocab: [
+      { word: "perseverance", meaning: "keteguhan / daya tahan" },
+      { word: "declaration", meaning: "pernyataan / ikrar" },
+      { word: "fortify", meaning: "menguatkan / membentengi" },
+    ],
+    phrases: [
+      "Every time I read / hear this, I feel…",
+      "It gives me strength because…"
+    ]
+  },
+  {
+    question: "Is there one special name of Allah — from His 99 beautiful names — that you keep mentioning in your du'a to keep your hope alive?",
+    vocab: [
+      { word: "Asmaul Husna", meaning: "99 nama-nama indah Allah" },
+      { word: "supplication", meaning: "doa / permohonan kepada Allah" },
+      { word: "devotion", meaning: "pengabdian / kesetiaan" },
+    ],
+    phrases: [
+      "I always call upon Allah as… because…",
+      "This name brings me comfort when…"
+    ]
+  },
+  {
+    question: "What is ONE lesson from this lecture that you will carry in your heart — something you want to remember for a long time?",
+    vocab: [
+      { word: "takeaway", meaning: "pelajaran utama / yang dibawa pulang" },
+      { word: "internalize", meaning: "menginternalisasi / menyerap dalam diri" },
+      { word: "embody", meaning: "mewujudkan / mencerminkan dalam diri" },
+    ],
+    phrases: [
+      "If I had to sum it up in one sentence…",
+      "I want to remember that…"
+    ]
+  },
+];
+
+let currentSlide = 0;
+
+function initSlides() {
+  currentSlide = 0;
+  renderSlide();
+}
+
+function renderSlide() {
+  const s = slides[currentSlide];
+  const total = slides.length;
+
+  // Progress dots
+  const prog = document.getElementById('slide-progress');
+  prog.innerHTML = '';
+  for (let i = 0; i < total; i++) {
+    const d = document.createElement('div');
+    d.className = 'slide-dot' + (i === currentSlide ? ' active' : i < currentSlide ? ' done' : '');
+    prog.appendChild(d);
+  }
+
+  document.getElementById('slide-q-num').textContent = `Question ${currentSlide + 1} of ${total}`;
+  document.getElementById('slide-question').textContent = s.question;
+  document.getElementById('slide-counter').textContent = `${currentSlide + 1} / ${total}`;
+
+  // Vocab chips
+  const vc = document.getElementById('vocab-chips');
+  vc.innerHTML = '';
+  s.vocab.forEach(v => {
+    vc.innerHTML += `<div class="vocab-chip"><strong>${v.word}</strong><span>${v.meaning}</span></div>`;
+  });
+
+  // Phrase chips
+  const pc = document.getElementById('phrase-chips');
+  pc.innerHTML = '';
+  s.phrases.forEach(p => {
+    pc.innerHTML += `<div class="phrase-chip">"${p}"</div>`;
+  });
+
+  document.getElementById('prev-btn').style.visibility = currentSlide === 0 ? 'hidden' : 'visible';
+  document.getElementById('next-btn').textContent = currentSlide === total - 1 ? 'Finish ✓' : 'Next →';
+}
+
+function changeSlide(dir) {
+  const newIdx = currentSlide + dir;
+  if (newIdx < 0) return;
+  if (newIdx >= slides.length) { goHome(); return; }
+  currentSlide = newIdx;
+  renderSlide();
+  document.getElementById('slide-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ═══════════════════════════════════════════
+// SPIN DATA
+// ═══════════════════════════════════════════
+const spinQuestions = [
+  {
+    q: "What is the first Asmaul Husna you learned — besides Ar-Rahmaan and Ar-Rahiim?",
+    vocab: [
+      { word: "Asmaul Husna", def: "99 beautiful names of Allah" },
+      { word: "acquainted", def: "menjadi kenal / familiar dengan" },
+      { word: "attribute", def: "sifat / ciri khas" },
+    ]
+  },
+  {
+    q: "Talking about the 'poster of Shaytan' — what's something around us that subtly becomes a poster for Shaytan, without us realizing?",
+    vocab: [
+      { word: "subtle", def: "halus / tidak kentara" },
+      { word: "distraction", def: "gangguan / pengalih perhatian" },
+      { word: "lure", def: "umpan / godaan yang menarik" },
+    ]
+  },
+  {
+    q: "Have you been a 'yes person' in your life? Is it hard for you to say no? What would you say to a sister who's still struggling to say no?",
+    vocab: [
+      { word: "boundaries", def: "batasan / batas diri" },
+      { word: "people-pleaser", def: "orang yang selalu ingin menyenangkan orang lain" },
+      { word: "assertive", def: "tegas / percaya diri dalam menyatakan pendapat" },
+    ]
+  },
+  {
+    q: "Was there anything that surprised you, or that you never thought about that way before — in today's session?",
+    vocab: [
+      { word: "perspective", def: "sudut pandang / perspektif" },
+      { word: "unexpected", def: "tidak terduga / mengejutkan" },
+      { word: "revelation", def: "pengungkapan / wahyu / kejutan besar" },
+    ]
+  },
+  {
+    q: "If you had to describe today's topic in three words to a friend who hasn't heard it — what would those three words be?",
+    vocab: [
+      { word: "essence", def: "inti / esensi" },
+      { word: "summarize", def: "merangkum / menyimpulkan" },
+      { word: "convey", def: "menyampaikan / mengungkapkan" },
+    ]
+  },
+  {
+    q: "Did anything in today's topic make you go 'oh wow' or 'hmm, that's interesting'? What was it exactly?",
+    vocab: [
+      { word: "compelling", def: "menarik perhatian / memukau" },
+      { word: "intriguing", def: "membuat penasaran / menggelitik pikiran" },
+      { word: "struck me", def: "mengenai saya / terasa menyentuh" },
+    ]
+  },
+  {
+    q: "Honestly — did you find today's topic easy to follow, or were there parts that really made you think hard?",
+    vocab: [
+      { word: "grasp", def: "memahami / menangkap makna" },
+      { word: "complex", def: "kompleks / sulit dipahami" },
+      { word: "clarity", def: "kejelasan / kejernihan pemahaman" },
+    ]
+  },
+  {
+    q: "What's the one sentence from today's talk that stuck with you the most — and why that one in particular?",
+    vocab: [
+      { word: "lingering", def: "yang menetap / terus terasa" },
+      { word: "resonated", def: "bergema / terasa relevan secara pribadi" },
+      { word: "impactful", def: "berdampak besar / berpengaruh" },
+    ]
+  },
+];
+
+let isSpinning = false;
+let spinAnimId = null;
+let spinReelOffset = 0;
+const ITEM_H = 80;
+
+function initSpin() {
+  buildReel();
+}
+
+function buildReel() {
+  const reel = document.getElementById('spin-reel');
+  reel.innerHTML = '';
+  // Add padding items top & bottom
+  const pad = 2;
+  const allItems = [...spinQuestions, ...spinQuestions, ...spinQuestions];
+  allItems.forEach((q, i) => {
+    const el = document.createElement('div');
+    el.className = 'spin-item';
+    el.dataset.idx = i % spinQuestions.length;
+    // Show short label
+    const short = q.q.length > 60 ? q.q.slice(0, 60) + '…' : q.q;
+    el.textContent = short;
+    reel.appendChild(el);
+  });
+  // Start at a middle position
+  spinReelOffset = spinQuestions.length * ITEM_H;
+  reel.style.transform = `translateY(-${spinReelOffset - ITEM_H}px)`;
+}
+
+function spinCard() {
+  if (isSpinning) return;
+  isSpinning = true;
+  document.getElementById('spin-btn').disabled = true;
+  document.getElementById('spin-result').classList.remove('visible');
+
+  const reel = document.getElementById('spin-reel');
+  const totalItems = spinQuestions.length * 3;
+
+  // Pick random stop
+  const extraSpins = (3 + Math.floor(Math.random() * 4)) * spinQuestions.length;
+  const randomStop = Math.floor(Math.random() * spinQuestions.length);
+  const targetOffset = (spinQuestions.length + randomStop) * ITEM_H;
+
+  let speed = 22; // px per frame, starts fast
+  let currentOffset = spinReelOffset - ITEM_H;
+  const finalOffset = targetOffset - ITEM_H;
+  const totalDistance = finalOffset - currentOffset + extraSpins * ITEM_H;
+  let traveled = 0;
+
+  function animate() {
+    const remaining = totalDistance - traveled;
+    // Ease out
+    if (remaining < ITEM_H * 3) speed = Math.max(2, speed * 0.94);
+    else if (remaining < ITEM_H * 8) speed = Math.max(6, speed * 0.97);
+
+    currentOffset += speed;
+    traveled += speed;
+
+    // Wrap reel
+    const maxOffset = (totalItems - 1) * ITEM_H;
+    if (currentOffset > maxOffset) currentOffset -= spinQuestions.length * ITEM_H;
+
+    reel.style.transform = `translateY(-${currentOffset}px)`;
+
+    if (traveled < totalDistance - speed) {
+      spinAnimId = requestAnimationFrame(animate);
+    } else {
+      // Snap to final
+      const snapped = Math.round(currentOffset / ITEM_H) * ITEM_H;
+      reel.style.transform = `translateY(-${snapped}px)`;
+      spinReelOffset = snapped + ITEM_H;
+
+      // Which item is centered?
+      const centeredIdx = Math.round(snapped / ITEM_H) % spinQuestions.length;
+      const picked = spinQuestions[centeredIdx];
+
+      // Highlight center
+      document.querySelectorAll('.spin-item').forEach((el, i) => {
+        el.classList.toggle('center-item', Math.round(snapped / ITEM_H) === i);
+      });
+
+      showSpinResult(picked);
+      isSpinning = false;
+      document.getElementById('spin-btn').disabled = false;
+      document.getElementById('spin-btn').innerHTML = '<span>🎲</span> Spin Again';
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+function showSpinResult(item) {
+  document.getElementById('result-question').textContent = item.q;
+  const vg = document.getElementById('result-vocab');
+  vg.innerHTML = '';
+  item.vocab.forEach(v => {
+    vg.innerHTML += `<div class="result-vocab-pill"><strong>${v.word}</strong> — ${v.def}</div>`;
+  });
+  document.getElementById('spin-result').classList.add('visible');
+  document.getElementById('spin-result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+</script>
+</body>
+</html>
